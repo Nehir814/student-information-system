@@ -1,0 +1,7 @@
+.env
+build/
+*.o
+*.a
+*.so
+*.log
+.vscode/
