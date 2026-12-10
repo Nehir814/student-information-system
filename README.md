@@ -1,2 +1,3 @@
-# student-information-system
-A Dockerized C++ Student Information System using PostgreSQL.
+﻿# Student Information System
+
+Docker Hub: https://hub.docker.com/r/nehirokutur/sis-project-app
