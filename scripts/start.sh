@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+cleanup_on_error() {
+    local exit_code=$?
+    if [ "${exit_code}" -ne 0 ]; then
+        echo "[ERROR] start.sh failed with exit code ${exit_code}." >&2
+    fi
+}
+trap cleanup_on_error EXIT
+
+if [ -f "${PROJECT_ROOT}/.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "${PROJECT_ROOT}/.env"
+    set +a
+elif [ -f "${PROJECT_ROOT}/.env.example" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "${PROJECT_ROOT}/.env.example"
+    set +a
+fi
+
+DB_HOST="${DB_HOST:-student-db}"
+DB_PORT="${DB_PORT:-5432}"
+DB_NAME="${DB_NAME:-student_db}"
+DB_USER="${DB_USER:-student_user}"
+DB_PASSWORD="${DB_PASSWORD:-StudentDev2026!}"
+DB_CONTAINER_NAME="${DB_CONTAINER_NAME:-student-db}"
+APP_CONTAINER_NAME="${APP_CONTAINER_NAME:-sis-app}"
+DOCKER_NETWORK_NAME="${DOCKER_NETWORK_NAME:-student-network}"
+DB_VOLUME_NAME="${DB_VOLUME_NAME:-student-db-data}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16}"
+DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-nehirokutur}"
+DOCKERHUB_REPO="${DOCKERHUB_REPO:-sis-project-app}"
+IMAGE_TAG="${IMAGE_TAG:-v1.0}"
+
+APP_IMAGE_TAGGED="${DOCKERHUB_USERNAME}/${DOCKERHUB_REPO}:${IMAGE_TAG}"
+APP_IMAGE_LATEST="${DOCKERHUB_USERNAME}/${DOCKERHUB_REPO}:latest"
+
+echo "[INFO] Ensuring Docker network '${DOCKER_NETWORK_NAME}' exists..."
+if ! docker network inspect "${DOCKER_NETWORK_NAME}" >/dev/null 2>&1; then
+    docker network create "${DOCKER_NETWORK_NAME}" >/dev/null
+fi
+
+echo "[INFO] Ensuring Docker volume '${DB_VOLUME_NAME}' exists..."
+if ! docker volume inspect "${DB_VOLUME_NAME}" >/dev/null 2>&1; then
+    docker volume create "${DB_VOLUME_NAME}" >/dev/null
+fi
+
+echo "[INFO] Ensuring PostgreSQL container '${DB_CONTAINER_NAME}' is running..."
+if docker container inspect "${DB_CONTAINER_NAME}" >/dev/null 2>&1; then
+    if [ "$(docker inspect -f '{{.State.Running}}' "${DB_CONTAINER_NAME}")" != "true" ]; then
+        docker start "${DB_CONTAINER_NAME}" >/dev/null
+    fi
+else
+    docker run -d \
+        --name "${DB_CONTAINER_NAME}" \
+        --network "${DOCKER_NETWORK_NAME}" \
+        -e POSTGRES_USER="${DB_USER}" \
+        -e POSTGRES_PASSWORD="${DB_PASSWORD}" \
+        -e POSTGRES_DB="${DB_NAME}" \
+        -p "${DB_PORT}:5432" \
+        -v "${DB_VOLUME_NAME}:/var/lib/postgresql/data" \
+        --restart unless-stopped \
+        "${POSTGRES_IMAGE}" >/dev/null
+fi
+
+echo "[INFO] Waiting for PostgreSQL ('${DB_CONTAINER_NAME}') to accept connections..."
+RETRIES=30
+COUNT=0
+until docker exec "${DB_CONTAINER_NAME}" pg_isready -U "${DB_USER}" -d "${DB_NAME}" >/dev/null 2>&1; do
+    COUNT=$((COUNT + 1))
+    if [ "${COUNT}" -ge "${RETRIES}" ]; then
+        echo "[ERROR] PostgreSQL did not become ready in time." >&2
+        exit 1
+    fi
+    sleep 2
+done
+echo "[INFO] PostgreSQL is ready."
+
+if [ -f "${PROJECT_ROOT}/CMakeLists.txt" ] && grep -q "add_executable" "${PROJECT_ROOT}/CMakeLists.txt"; then
+    echo "[INFO] Building C++ application image '${APP_IMAGE_TAGGED}'..."
+    docker build -t "${APP_IMAGE_TAGGED}" -t "${APP_IMAGE_LATEST}" "${PROJECT_ROOT}"
+
+    echo "[INFO] Ensuring application container '${APP_CONTAINER_NAME}' is running..."
+    if docker container inspect "${APP_CONTAINER_NAME}" >/dev/null 2>&1; then
+        docker rm -f "${APP_CONTAINER_NAME}" >/dev/null
+    fi
+
+    docker run -d \
+        --name "${APP_CONTAINER_NAME}" \
+        --network "${DOCKER_NETWORK_NAME}" \
+        -e DB_HOST="${DB_HOST}" \
+        -e DB_PORT="${DB_PORT}" \
+        -e DB_NAME="${DB_NAME}" \
+        -e DB_USER="${DB_USER}" \
+        -e DB_PASSWORD="${DB_PASSWORD}" \
+        --restart unless-stopped \
+        "${APP_IMAGE_TAGGED}" tail -f /dev/null >/dev/null
+    echo "[INFO] Application container '${APP_CONTAINER_NAME}' is running."
+else
+    echo "[WARN] C++ source/CMakeLists.txt not populated yet; skipping app image build for now."
+fi
