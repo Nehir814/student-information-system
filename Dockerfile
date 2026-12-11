@@ -21,7 +21,7 @@ FROM ubuntu:24.04 AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpqxx-7t64 \
+    libpqxx-dev \
     libpq5 \
     postgresql-client \
     ca-certificates \
