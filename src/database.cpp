@@ -87,7 +87,7 @@ bool Database::addStudent(const Student& student) {
         pqxx::work txn(conn);
         txn.exec_params(
             "INSERT INTO students (id, name, surname, department, email) "
-            "VALUES (, , , , )",
+            "VALUES ($1, $2, $3, $4, $5)",
             student.id,
             trim(student.name),
             trim(student.surname),
@@ -138,7 +138,7 @@ bool Database::updateStudent(int id, const std::string& name, const std::string&
         pqxx::connection conn(conn_str_);
         pqxx::work txn(conn);
         const pqxx::result existing = txn.exec_params(
-            "SELECT id, name, surname, department, email FROM students WHERE id = ",
+            "SELECT id, name, surname, department, email FROM students WHERE id = $1",
             id
         );
         if (existing.empty()) {
@@ -157,8 +157,8 @@ bool Database::updateStudent(int id, const std::string& name, const std::string&
         validateStudent(updated);
 
         txn.exec_params(
-            "UPDATE students SET name = , surname = , department = , email = , "
-            "updated_at = CURRENT_TIMESTAMP WHERE id = ",
+            "UPDATE students SET name = $1, surname = $2, department = $3, email = $4, "
+            "updated_at = CURRENT_TIMESTAMP WHERE id = $5",
             updated.name,
             updated.surname,
             updated.department,
@@ -182,7 +182,7 @@ bool Database::deleteStudent(int id) {
         pqxx::connection conn(conn_str_);
         pqxx::work txn(conn);
         const pqxx::result res = txn.exec_params(
-            "DELETE FROM students WHERE id =  RETURNING id",
+            "DELETE FROM students WHERE id = $1 RETURNING id",
             id
         );
         if (res.empty()) {
