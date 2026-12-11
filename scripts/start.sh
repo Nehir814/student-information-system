@@ -81,10 +81,14 @@ until docker exec "${DB_CONTAINER_NAME}" pg_isready -U "${DB_USER}" -d "${DB_NAM
     sleep 2
 done
 echo "[INFO] PostgreSQL is ready."
+echo "[INFO] Initializing database schema..."
+docker exec -i -e PGPASSWORD="${DB_PASSWORD}" "${DB_CONTAINER_NAME}" \
+    psql -U "${DB_USER}" -d "${DB_NAME}" -v ON_ERROR_STOP=1 \
+    < "${PROJECT_ROOT}/sql/01_init_students.sql"
 
 if [ -f "${PROJECT_ROOT}/CMakeLists.txt" ] && grep -q "add_executable" "${PROJECT_ROOT}/CMakeLists.txt"; then
     echo "[INFO] Building C++ application image '${APP_IMAGE_TAGGED}'..."
-    docker build -t "${APP_IMAGE_TAGGED}" -t "${APP_IMAGE_LATEST}" "${PROJECT_ROOT}"
+    (cd "${PROJECT_ROOT}" && docker build -t "${APP_IMAGE_TAGGED}" -t "${APP_IMAGE_LATEST}" .)
 
     echo "[INFO] Ensuring application container '${APP_CONTAINER_NAME}' is running..."
     if docker container inspect "${APP_CONTAINER_NAME}" >/dev/null 2>&1; then
@@ -100,7 +104,8 @@ if [ -f "${PROJECT_ROOT}/CMakeLists.txt" ] && grep -q "add_executable" "${PROJEC
         -e DB_USER="${DB_USER}" \
         -e DB_PASSWORD="${DB_PASSWORD}" \
         --restart unless-stopped \
-        "${APP_IMAGE_TAGGED}" tail -f /dev/null >/dev/null
+        --entrypoint tail \
+        "${APP_IMAGE_TAGGED}" -f /dev/null >/dev/null
     echo "[INFO] Application container '${APP_CONTAINER_NAME}' is running."
 else
     echo "[WARN] C++ source/CMakeLists.txt not populated yet; skipping app image build for now."
