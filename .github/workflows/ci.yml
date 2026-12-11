@@ -1,11 +1,62 @@
 ﻿name: CI
+
 on:
   push:
     branches: ["main", "develop", "feature/**"]
   pull_request:
     branches: ["main", "develop"]
+
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: student_db
+          POSTGRES_USER: student_user
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U student_user -d student_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: student_db
+      DB_USER: student_user
+      DB_PASSWORD: ci_test_password
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libpqxx-dev libpq-dev postgresql-client
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build application
+        run: cmake --build build --parallel
+
+      - name: Initialize database
+        env:
+          PGPASSWORD: ci_test_password
+        run: |
+          psql -h localhost -U student_user -d student_db -v ON_ERROR_STOP=1 -f sql/01_init_students.sql
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run database integration tests
+        env:
+          RUN_DB_INTEGRATION_TESTS: "1"
+        run: ctest --test-dir build --output-on-failure
