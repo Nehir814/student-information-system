@@ -1,0 +1,25 @@
+# Git files
+.git
+.gitignore
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+build/
+*.o
+*.a
+*.so
+
+# Log files
+*.log
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
