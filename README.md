@@ -35,6 +35,61 @@ The system consists of two Docker containers:
 
 Both containers communicate through the `student-network` Docker bridge network. Database records are stored in the `student-db-data` Docker volume.
 
+## Repository Structure
+
+```text
+student-information-system/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── include/
+│   ├── database.hpp
+│   ├── logger.hpp
+│   └── student.hpp
+├── src/
+│   ├── database.cpp
+│   ├── logger.cpp
+│   └── main.cpp
+├── scripts/
+│   ├── start.sh
+│   ├── stop.sh
+│   ├── status.sh
+│   ├── reset.sh
+│   └── push.sh
+├── sql/
+│   └── 01_init_students.sql
+├── tests/
+│   └── test_main.cpp
+├── .dockerignore
+├── .env.example
+├── .gitattributes
+├── .gitignore
+├── CMakeLists.txt
+├── Dockerfile
+├── INSTALL.md
+├── MANUAL.md
+├── README.md
+└── LICENSE
+```
+
+### Directory Overview
+
+| Directory / File | Description |
+|---|---|
+| `include/` | C++ header files and data structures. |
+| `src/` | Application source code, database operations, and logging. |
+| `scripts/` | Bash scripts for Docker container lifecycle management. |
+| `sql/` | PostgreSQL database schema initialization. |
+| `tests/` | Automated unit and database integration tests. |
+| `.github/workflows/` | GitHub Actions CI configuration. |
+| `CMakeLists.txt` | Application build and test configuration. |
+| `Dockerfile` | Docker image build configuration. |
+| `.env.example` | Environment variable configuration template. |
+| `README.md` | Project overview and quick start guide. |
+| `INSTALL.md` | Detailed installation and configuration guide. |
+| `MANUAL.md` | Application usage and user manual. |
+
+
 ## Quick Start
 
 Clone the repository:
@@ -175,7 +230,7 @@ The automated GitHub Actions workflow performs the following steps:
 6. Run unit tests.
 7. Run database integration tests.
 
-The latest post-merge CI run (#20) completed successfully on the develop branch.
+The CI workflow has successfully completed on the develop branch, including unit tests and PostgreSQL integration tests.
 
 - Unit tests: Passed
 - PostgreSQL integration tests: Passed
