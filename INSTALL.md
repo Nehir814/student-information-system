@@ -259,3 +259,14 @@ Check whether another application or container is using the configured host port
 After successful installation, see [MANUAL.md](MANUAL.md) for detailed application usage and student management commands.
 
 For a project overview, see [README.md](README.md).
+## PostgreSQL Version and Upgrade Notes
+
+The default configuration uses the official `postgres:latest` Docker image.
+
+Fresh installations should use the updated `.env.example` configuration.
+
+For existing PostgreSQL 16 installations, retain the existing image version and data volume until a proper database migration has been completed.
+
+Do not directly attach an existing PostgreSQL 16 data volume to PostgreSQL 19.
+
+The reset script permanently deletes the configured database volume. Back up important data before using it.
