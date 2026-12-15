@@ -66,7 +66,12 @@ DB_CONTAINER_NAME="${DB_CONTAINER_NAME:-student-db}"
 APP_CONTAINER_NAME="${APP_CONTAINER_NAME:-sis-app}"
 DOCKER_NETWORK_NAME="${DOCKER_NETWORK_NAME:-student-network}"
 DB_VOLUME_NAME="${DB_VOLUME_NAME:-student-db-data}"
-POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:latest}"
+if [ "${POSTGRES_IMAGE}" = "postgres:16" ] || [ "${POSTGRES_IMAGE}" = "postgres:17" ]; then
+    POSTGRES_VOLUME_TARGET="${POSTGRES_VOLUME_TARGET:-/var/lib/postgresql/data}"
+else
+    POSTGRES_VOLUME_TARGET="${POSTGRES_VOLUME_TARGET:-/var/lib/postgresql}"
+fi
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-nehirokutur}"
 DOCKERHUB_REPO="${DOCKERHUB_REPO:-sis-project-app}"
 IMAGE_TAG="${IMAGE_TAG:-v1.0}"
@@ -104,7 +109,7 @@ else
         -e POSTGRES_PASSWORD="${DB_PASSWORD}" \
         -e POSTGRES_DB="${DB_NAME}" \
         -p "${DB_PORT}:5432" \
-        -v "${DB_VOLUME_NAME}:/var/lib/postgresql/data" \
+        -v "${DB_VOLUME_NAME}:${POSTGRES_VOLUME_TARGET}" \
         --restart unless-stopped \
         "${POSTGRES_IMAGE}" >/dev/null
 fi

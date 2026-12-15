@@ -257,3 +257,22 @@ The following operations have also been validated in the local Docker environmen
 ## License
 
 See the [LICENSE](LICENSE) file for license information.
+## PostgreSQL Version Compatibility
+
+The default database image is `postgres:latest`, as required by the project specification.
+
+The latest image available during final validation was PostgreSQL 19.0.
+
+### Validation Results
+
+- PostgreSQL initialization: Passed
+- CRUD operations: Passed
+- Database connectivity: Passed
+- Persistent storage after stop and restart: Passed
+- Reset and resource cleanup: Passed
+
+The default volume mount for PostgreSQL 18 and newer is `/var/lib/postgresql`. PostgreSQL 16 and 17 configurations use `/var/lib/postgresql/data`.
+
+Existing PostgreSQL data volumes must not be reused directly across incompatible major versions. Back up and migrate existing data before upgrading, or configure a separate volume for a fresh installation.
+
+The `latest` tag may change over time. Compatibility was verified with PostgreSQL 19.0 during final development.
